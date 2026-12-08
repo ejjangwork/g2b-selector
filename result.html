@@ -87,6 +87,7 @@ h4{margin:0 0 6px;font-size:13.5px}
 .hidden{display:none !important}
 .c-m{display:none}
 .zero{color:#c0c6d0}
+.ent{display:block;font-size:11px;color:var(--sub);margin-top:1px;font-weight:400}
 @media(max-width:760px){.kw,.cols2{grid-template-columns:1fr}}
 @media(max-width:700px){
   body{font-size:15px}
@@ -238,6 +239,9 @@ const pct = n => n == null ? '' : (+n).toFixed(3).replace(/0+$/,'').replace(/\.$
 const eokT = n => !n ? '0' : n >= 1e8 ? (n/1e8).toFixed(1) + '억' : Math.round(n/1e4).toLocaleString('ko-KR') + '만';
 const eok = n => !n ? '<span class="zero">-</span>' : eokT(n);
 const nz = s => String(s ?? '').replace(/주식회사|유한회사|재단법인|사단법인|\(주\)|\(유\)|\(재\)|\(사\)|㈜/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+const shortNm = s => String(s ?? '').replace(/주식회사|유한회사|재단법인|사단법인|\(주\)|\(유\)|\(재\)|\(사\)|㈜/g, '').replace(/\s+/g, ' ').trim();
+let MULTI = new Set();   // 법인이 여러 개 묶인 통합명 (예: 마크로밀엠브레인 = 마크로밀엠브레인·엠브레인퍼블릭·엠브레인리서치…)
+const ent = (g, nm) => MULTI.has(g) && nm && nz(nm) !== nz(g) ? `<span class="ent">${esc(shortNm(nm))}</span>` : '';
 const tagG = g => g ? `<span class="tag ${g === US ? 't-us' : 't-g'}">${esc(g)}</span>` : '';
 const card = (v, l, u) => `<div class="stat ${u ? 'us' : ''}"><div class="n">${v}</div><div class="l">${esc(l)}</div></div>`;
 const sel = (el, opts) => { const v = el.value; el.innerHTML = opts.map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); if (opts.some(o => o[0] === v)) el.value = v; };
@@ -266,7 +270,9 @@ function prepCntr(){
   // [날짜, 공고명, 발주처, 수주업체, 계약금액, key, 출처('x' 엑셀/'a' API), 통합계약번호, 기관구분, 단독공동, 상세URL]
   const recent = kstDay(14*864e5);
   CR = (CNT ? CNT.rows : []).map(r => ({d: r[0], y: r[0].slice(0,4), m: r[0].slice(0,7), nm: r[1], cl: r[2], clk: nz(r[2]), g: r[3], amt: r[4] || 0,
-    api: r[6] === 'a', url: r[10] || '', kind: r[8] || '', isNew: r[6] === 'a' && r[0] >= recent}));
+    api: r[6] === 'a', url: r[10] || '', kind: r[8] || '', isNew: r[6] === 'a' && r[0] >= recent, en: r[11] || ''}));
+  const ents = {}; CR.forEach(r => { if (r.en) (ents[r.g] = ents[r.g] || new Set()).add(nz(r.en)); });
+  MULTI = new Set(Object.keys(ents).filter(g => ents[g].size > 1));
 }
 function showSrcs(){
   const a = RES ? `<span>⚡ 개찰결과 <b>${esc(RES.generatedAt)}</b> 기준 · 15분마다 갱신</span>` : '<span>개찰결과 데이터 없음</span>';
@@ -410,7 +416,7 @@ function cRender(){
   const show = list.slice(0, cLimit);
   $('cTb').innerHTML = show.map(r => `<tr class="${r.g === US ? 'uswin' : ''}"><td class="nw sm c-x">${esc(r.d.replace(/-00$/,''))}</td>
     <td class="c-nm">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${hl(r.nm, qq)}</a>` : hl(r.nm, qq)}${r.isNew ? '<span class="new">NEW</span>' : ''}<div class="sm">${hl(r.cl, qq)}${r.kind ? ' · ' + esc(r.kind) : ''}</div></td>
-    <td class="c-st">${tagG(r.g)}</td><td class="num c-x">${won(r.amt)}</td>
+    <td class="c-st">${tagG(r.g)}${ent(r.g, r.en)}</td><td class="num c-x">${won(r.amt)}</td>
     <td class="c-m">${esc(r.d.replace(/-00$/,''))} · ${won(r.amt)}원</td></tr>`).join('') || `<tr><td colspan="4" class="sm" style="text-align:center;padding:24px">조건에 맞는 계약이 없어요.</td></tr>`;
   $('cMore').classList.toggle('hidden', list.length <= cLimit); $('cMore').textContent = `더 보기 (${list.length - show.length}건 더)`;
 }
@@ -418,14 +424,14 @@ function cRender(){
 $('cQ').oninput = debounce(() => { cLimit = 300; cRender(); });
 $('cMore').onclick = () => { cLimit += 500; cRender(); };
 $('cXlsx').onclick = () => { const l = cList();
-  xlsxOut([['계약정보', [['계약일','계약년도','계약월','공고명','발주처','수주업체(통합)','계약금액','기관구분','출처'], ...l.map(r => [r.d, +r.y, +r.d.slice(5,7), r.nm, r.cl, r.g, r.amt, r.kind, r.api ? 'API' : '엑셀'])], [11,8,6,55,28,16,14,14,6]]], `경쟁사_계약정보_${today()}.xlsx`);
+  xlsxOut([['계약정보', [['계약일','계약년도','계약월','공고명','발주처','수주업체(통합)','계약 업체','계약금액','기관구분','출처'], ...l.map(r => [r.d, +r.y, +r.d.slice(5,7), r.nm, r.cl, r.g, r.en, r.amt, r.kind, r.api ? 'API' : '엑셀'])], [11,8,6,55,28,16,22,14,14,6]]], `경쟁사_계약정보_${today()}.xlsx`);
   $('cMsg').textContent = `${l.length}건 내보냈어요.`; };
 
 // ========== 업체별 ==========
 let pSrc = 'cntr', pUnit = 'amt', pView = 'year', pLast = null; const pOpen = new Set();
 function pRows(){
-  if (pSrc === 'cntr') return CR.map(r => ({g: r.g, y: r.y, m: r.m, amt: r.amt, nm: r.nm, cl: r.cl, d: r.d}));
-  return OI.filter(x => x.win && x.win.g).map(x => ({g: x.win.g, y: x.dt.slice(0,4), m: x.dt.slice(0,7), amt: x.win.amt || 0, nm: x.nm, cl: x.dmin || x.inst, d: x.dt.slice(0,10)}));
+  if (pSrc === 'cntr') return CR.map(r => ({g: r.g, y: r.y, m: r.m, amt: r.amt, nm: r.nm, cl: r.cl, d: r.d, en: r.en}));
+  return OI.filter(x => x.win && x.win.g).map(x => ({g: x.win.g, y: x.dt.slice(0,4), m: x.dt.slice(0,7), amt: x.win.amt || 0, nm: x.nm, cl: x.dmin || x.inst, d: x.dt.slice(0,10), en: x.win.nm}));
 }
 function pRender(){
   const rows = pRows();
@@ -463,7 +469,7 @@ function pRender(){
       const recent = mine.slice().sort((a,b) => b.d.localeCompare(a.d)).slice(0, 12);
       det = `<tr class="det"><td colspan="${cols.length + 4}"><div class="cols2">
         <div><h4>주요 클라이언트 (${pView === 'year' ? '전체 기간' : yr + '년'})</h4><table class="sub"><thead><tr><th>발주처</th><th class="num">건수</th><th class="num">금액</th></tr></thead><tbody>${tops.map(t => `<tr><td>${esc(t.cl)}</td><td class="num">${t.cnt}</td><td class="num">${won(t.amt)}</td></tr>`).join('')}</tbody></table></div>
-        <div><h4>최근 수주 <a href="corp.html?g=${encodeURIComponent(x.g)}" target="_blank" rel="noopener" style="font-weight:500;font-size:12.5px;margin-left:8px;color:var(--blue)">전체 수주내역 보기 →</a></h4><table class="sub"><thead><tr><th>날짜</th><th>사업명</th><th class="num">금액</th></tr></thead><tbody>${recent.map(t => `<tr><td class="nw sm">${esc(t.d.replace(/-00$/,''))}</td><td>${esc(t.nm)}<div class="sm">${esc(t.cl)}</div></td><td class="num">${won(t.amt)}</td></tr>`).join('')}</tbody></table></div>
+        <div><h4>최근 수주 <a href="corp.html?g=${encodeURIComponent(x.g)}" target="_blank" rel="noopener" style="font-weight:500;font-size:12.5px;margin-left:8px;color:var(--blue)">전체 수주내역 보기 →</a></h4><table class="sub"><thead><tr><th>날짜</th><th>사업명</th><th class="num">금액</th></tr></thead><tbody>${recent.map(t => `<tr><td class="nw sm">${esc(t.d.replace(/-00$/,''))}</td><td>${esc(t.nm)}<div class="sm">${esc(t.cl)}${MULTI.has(t.g) && t.en && nz(t.en) !== nz(t.g) ? ' · ' + esc(shortNm(t.en)) : ''}</div></td><td class="num">${won(t.amt)}</td></tr>`).join('')}</tbody></table></div>
       </div></td></tr>`;
     }
     return `<tr class="click ${x.g === US ? 'us' : ''} ${pOpen.has(x.g) ? 'open' : ''}" data-g="${esc(x.g)}"><td class="sm">${i+1}</td><td class="nw"><span class="arrow">▶</span> <b>${esc(x.g)}</b><div class="bar ${x.g === US ? 'us' : ''}" style="width:${Math.max(2, keyOf(x) / max * 100)}%"></div></td>

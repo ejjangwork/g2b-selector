@@ -87,6 +87,7 @@ h4{margin:0 0 6px;font-size:13.5px}
 .hidden{display:none !important}
 .c-m{display:none}
 .zero{color:#c0c6d0}
+.ent{display:inline-block;font-size:11px;color:var(--sub);background:#f2f4f7;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px;font-weight:400}
 @media(max-width:760px){.kw,.cols2{grid-template-columns:1fr}}
 @media(max-width:700px){
   body{font-size:15px}
@@ -173,6 +174,9 @@ const pct = n => n == null ? '' : (+n).toFixed(3).replace(/0+$/,'').replace(/\.$
 const eokT = n => !n ? '0' : n >= 1e8 ? (n/1e8).toFixed(1) + '억' : Math.round(n/1e4).toLocaleString('ko-KR') + '만';
 const nz = s => String(s ?? '').replace(/주식회사|유한회사|재단법인|사단법인|\(주\)|\(유\)|\(재\)|\(사\)|㈜/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
 const card = (v, l, u) => `<div class="stat ${u ? 'us' : ''}"><div class="n">${v}</div><div class="l">${esc(l)}</div></div>`;
+const shortNm = s => String(s ?? '').replace(/주식회사|유한회사|재단법인|사단법인|\(주\)|\(유\)|\(재\)|\(사\)|㈜/g, '').replace(/\s+/g, ' ').trim();
+let MULTI = new Set();
+const ent = (g, nm) => MULTI.has(g) && nm && nz(nm) !== nz(g) ? `<span class="ent">${esc(shortNm(nm))}</span>` : '';
 const tagG = g => g ? `<span class="tag ${g === US ? 't-us' : 't-g'}">${esc(g)}</span>` : '';
 const today = () => new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,'');
 const fetchJ = async f => { const r = await fetch(`data/${f}?t=${Date.now()}`, {cache:'no-store'}); if (!r.ok) throw f; return r.json(); };
@@ -220,7 +224,7 @@ function cList(){ const y = $('cYear').value, q = nz($('cQ').value.trim()); retu
 function cRender(){
   const l = cList(), show = l.slice(0, cLimit);
   $('cSum').textContent = `${l.length.toLocaleString()}건 · ${won(l.reduce((s,r) => s + r.amt, 0))}원`;
-  $('cTb').innerHTML = show.map(r => `<tr><td class="nw sm c-x">${esc(r.d.replace(/-00$/,''))}</td><td class="c-nm">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.nm)}</a>` : esc(r.nm)}<div class="sm">${esc(r.cl)}</div></td><td class="num c-st">${won(r.amt)}</td><td class="c-m">${esc(r.d.replace(/-00$/,''))} · ${won(r.amt)}원</td></tr>`).join('') || '<tr><td colspan="3" class="sm" style="text-align:center;padding:20px">조건에 맞는 계약이 없어요.</td></tr>';
+  $('cTb').innerHTML = show.map(r => `<tr><td class="nw sm c-x">${esc(r.d.replace(/-00$/,''))}</td><td class="c-nm">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.nm)}</a>` : esc(r.nm)}${ent(r.g, r.en)}<div class="sm">${esc(r.cl)}</div></td><td class="num c-st">${won(r.amt)}</td><td class="c-m">${esc(r.d.replace(/-00$/,''))} · ${won(r.amt)}원</td></tr>`).join('') || '<tr><td colspan="3" class="sm" style="text-align:center;padding:20px">조건에 맞는 계약이 없어요.</td></tr>';
   $('cMore').classList.toggle('hidden', l.length <= cLimit); $('cMore').textContent = `더 보기 (${l.length - show.length}건 더)`;
 }
 function oList(){ const f = $('oRes').value, q = nz($('oQ').value.trim());
@@ -230,7 +234,7 @@ function oRender(){
   $('oSum').textContent = `${l.length}건`;
   $('oTb').innerHTML = l.map(x => { const o = outcome(x, G), r = (x.ranks || []).find(r => r[9] === G) || (x.top && x.top.g === G ? ['1', '', '', x.top.amt, x.top.rate] : null);
     const lead = x.win && x.win.nm ? `<span class="st st-win">낙찰</span> ${esc(x.win.nm)}` : x.top ? `1순위 ${esc(x.top.nm)}` : '';
-    return `<tr class="${o === 'win' ? 'uswin' : ''}"><td class="nw sm c-x">${esc(x.dt.slice(2))}</td><td class="c-nm">${esc(x.nm)}<div class="sm">${esc(x.dmin || x.inst)} · 참가 ${x.cnt || '-'}곳</div></td>
+    return `<tr class="${o === 'win' ? 'uswin' : ''}"><td class="nw sm c-x">${esc(x.dt.slice(2))}</td><td class="c-nm">${esc(x.nm)}${ent(G, r && r[1] ? r[1] : (o === 'win' ? x.win.nm : x.top && x.top.g === G ? x.top.nm : ''))}<div class="sm">${esc(x.dmin || x.inst)} · 참가 ${x.cnt || '-'}곳</div></td>
       <td class="num c-x">${r ? esc(r[0] || '-') : '-'}</td><td class="num c-x">${r && r[3] ? won(r[3]) : ''}${r && r[8] != null ? `<div class="sm">종합 ${(+r[8]).toFixed(2)}</div>` : ''}</td>
       <td class="c-st"><span class="st ${OCL[o][0]}">${OCL[o][1]}</span></td><td class="sm c-x">${lead}</td><td class="c-m">${esc(x.dt.slice(5))} · ${r ? (r[0] || '-') + '위 · ' : ''}${lead}</td></tr>`; }).join('') || '<tr><td colspan="6" class="sm" style="text-align:center;padding:20px">개찰 참여 기록이 없어요.</td></tr>';
 }
@@ -242,7 +246,7 @@ $('clTb').onclick = e => { const tr = e.target.closest('tr[data-cl]'); if (!tr) 
 $('oRes').onchange = oRender; $('oQ').oninput = debounce(oRender);
 $('cXlsx').onclick = () => {
   const wb = XLSX.utils.book_new();
-  const c = cList(), s1 = XLSX.utils.aoa_to_sheet([['계약일','연도','공고명','발주처','계약금액'], ...c.map(r => [r.d, +r.y, r.nm, r.cl, r.amt])]); s1['!cols'] = [11,6,60,30,14].map(w => ({wch:w}));
+  const c = cList(), s1 = XLSX.utils.aoa_to_sheet([['계약일','연도','공고명','발주처','계약금액','계약 업체'], ...c.map(r => [r.d, +r.y, r.nm, r.cl, r.amt, r.en])]); s1['!cols'] = [11,6,60,30,14,24].map(w => ({wch:w}));
   const o = oList(), s2 = XLSX.utils.aoa_to_sheet([['개찰일시(실제)','사업명','발주처','참가업체수','순위','투찰금액','결과','1순위','최종낙찰자'], ...o.map(x => { const r = (x.ranks || []).find(r => r[9] === G); return [x.dt, x.nm, x.dmin || x.inst, x.cnt, r ? r[0] : '', r ? r[3] : '', OCL[outcome(x, G)][1], x.top ? x.top.nm : '', x.win ? x.win.nm : '']; })]); s2['!cols'] = [16,55,28,8,6,14,8,24,24].map(w => ({wch:w}));
   XLSX.utils.book_append_sheet(wb, s1, '계약내역'); XLSX.utils.book_append_sheet(wb, s2, '2026 개찰참여');
   XLSX.writeFile(wb, `${G}_수주내역_${today()}.xlsx`);
@@ -250,7 +254,9 @@ $('cXlsx').onclick = () => {
 (async () => {
   const [co, cnt, res] = await Promise.all([fetchJ('companies.json'), fetchJ('contracts.json'), fetchJ('result.json').catch(() => null)]);
   CO = co;
-  CR = cnt.rows.map(r => ({d: r[0], y: r[0].slice(0,4), nm: r[1], cl: r[2], clk: nz(r[2]), g: r[3], amt: r[4] || 0, url: r[10] || ''}));
+  CR = cnt.rows.map(r => ({d: r[0], y: r[0].slice(0,4), nm: r[1], cl: r[2], clk: nz(r[2]), g: r[3], amt: r[4] || 0, url: r[10] || '', en: r[11] || ''}));
+  const ents = {}; CR.forEach(r => { if (r.en) (ents[r.g] = ents[r.g] || new Set()).add(nz(r.en)); });
+  MULTI = new Set(Object.keys(ents).filter(g => ents[g].size > 1));
   OI = res ? res.items : [];
   $('srcs').innerHTML = `<span>📄 계약정보 <b>${esc(cnt.generatedAt)}</b> 기준</span>` + (res ? `<span>⚡ 개찰결과 <b>${esc(res.generatedAt)}</b> 기준</span>` : '');
   const gs = CO.groups.slice().sort((a,b) => a === US ? -1 : b === US ? 1 : a.localeCompare(b, 'ko'));

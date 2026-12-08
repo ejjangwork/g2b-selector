@@ -61,7 +61,7 @@ def grp(name, biz=''):
 
 
 data = json.load(open(OUT, encoding='utf-8'))
-rows = data['rows']   # [날짜, 공고명, 발주처, 수주업체, 계약금액, key, 출처('x' 엑셀 / 'a' API), 통합계약번호, 기관구분, 단독·공동, 상세URL]
+rows = data['rows']   # [날짜, 공고명, 발주처, 수주업체(통합명), 계약금액, key, 출처('x' 엑셀 / 'a' API), 통합계약번호, 기관구분, 단독·공동, 상세URL, 실제업체명]
 k_of = lambda r: (r[5], r[3], nz(r[2]), r[0][:4])
 idx = {k_of(r): i for i, r in enumerate(rows)}
 
@@ -73,11 +73,11 @@ while d.date() <= now.date():
         if '용역' not in (x.get('bsnsDivNm') or ''):
             continue
         corps = [c.split('^') for c in re.findall(r'\[([^\]]*)\]', x.get('corpList') or '')]
-        gs = []
+        gs = {}   # 통합명 → 실제 계약 업체명 (예: 마크로밀엠브레인 → 주식회사 엠브레인퍼블릭)
         for c in corps:
             g = grp(c[3] if len(c) > 3 else '', c[9] if len(c) > 9 else '')
             if g and g not in gs:
-                gs.append(g)
+                gs[g] = c[3].strip() if len(c) > 3 else ''
         if not gs:
             continue
         dm = [c.split('^') for c in re.findall(r'\[([^\]]*)\]', x.get('dminsttList') or '')]
@@ -88,7 +88,7 @@ while d.date() <= now.date():
         joint = corps[0][2] if corps and len(corps[0]) > 2 else ''
         for g in gs:
             r = [date, x.get('cntrctNm', ''), client, g, amt, ntitle(x.get('cntrctNm', '')), 'a',
-                 x.get('untyCntrctNo', ''), kind, joint, x.get('cntrctDtlInfoUrl', '')]
+                 x.get('untyCntrctNo', ''), kind, joint, x.get('cntrctDtlInfoUrl', ''), gs[g]]
             k = k_of(r)
             if k in idx:
                 old = rows[idx[k]]
