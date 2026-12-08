@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업체별 수주내역</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--sub:#667085;--line:#e4e7ec;--blue:#2f5bea;--blue-soft:#eef2ff;--green:#11845b;--green-soft:#e8f6ef;--amber:#a15c00;--amber-soft:#fff4e0;--red:#b42318;--red-soft:#fdecea;--us:#d9480f;--us-soft:#fff1e8}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans KR',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--sub);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.srcs{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-bottom:14px}
+.srcs b{color:var(--ink);font-weight:500}
+.mtabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:16px;position:sticky;top:0;background:var(--bg);z-index:5;padding-top:6px}
+.mtab{border:0;background:none;border-radius:8px 8px 0 0;padding:10px 18px;font-size:15px;font-weight:500;color:var(--sub);margin-bottom:-2px;border-bottom:2px solid transparent}
+.mtab.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+details summary{cursor:pointer;font-weight:700}
+.kw{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.kw label{font-weight:500;font-size:13px;display:block;margin-bottom:4px}
+textarea{color:var(--ink);background:#fff;width:100%;min-height:100px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;resize:vertical}
+input[type=search]{font:inherit;color:var(--ink);background:#fff;border:1px solid #cfd5df;border-radius:8px;padding:8px 12px;min-width:240px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;color:var(--ink);border:1px solid #cfd5df;background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:500}
+.seg{display:inline-flex;border:1px solid #cfd5df;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:7px 12px;border-right:1px solid #cfd5df}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.stat .n{font-size:21px;font-weight:700}
+.stat .l{color:var(--sub);font-size:12px}
+.stat.us{border-color:#ffc9a8;background:var(--us-soft)}
+.stat.us .n{color:var(--us)}
+.hint{color:var(--sub);font-size:12.5px;margin:8px 0 10px}
+.tablebox{max-height:72vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--sub);font-weight:500;background:#fafbfc;position:sticky;top:0;z-index:1;white-space:nowrap}
+th.sort{cursor:pointer}th.sort:hover{color:var(--ink)}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.nw{white-space:nowrap}
+.sm{font-size:12px;color:var(--sub)}
+mark{background:#fff1a8;padding:0 1px;border-radius:2px}
+mark.co{background:#d9e4ff}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;margin:1px 3px 1px 0;white-space:nowrap}
+.t-core{background:var(--green-soft);color:var(--green)}
+.t-res{background:var(--amber-soft);color:var(--amber)}
+.t-bl{background:var(--red-soft);color:var(--red)}
+.t-g{background:#eef0f4;color:#344054}
+.t-us{background:var(--us);color:#fff;font-weight:700}
+.st{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;white-space:nowrap;font-weight:500}
+.st-ok{background:var(--blue-soft);color:var(--blue)}
+.st-fail{background:var(--red-soft);color:var(--red)}
+.st-etc{background:#f2f4f7;color:var(--sub)}
+.st-win{background:var(--green-soft);color:var(--green)}
+.new{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--us);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#fafbff}
+tr.open td{background:#f5f8ff}
+tr.det>td{background:#fbfcfe;padding:8px 10px 16px 30px}
+tr.us>td{background:var(--us-soft)}
+tr.us>td:first-child{box-shadow:inset 3px 0 0 var(--us)}
+tr.uswin>td{background:#e6eeff}
+tr.uswin>td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+tr.uswin:hover>td{background:#dbe6ff}
+tr.tot td{font-weight:700;background:#f4f6fa;position:sticky;bottom:0}
+.sub{width:auto;min-width:480px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sub th{position:static;background:#f4f6fa}
+.sub td,.sub th{padding:5px 10px;font-size:13px}
+.sub tr.hit td{background:var(--us-soft);font-weight:500}
+.sub tr.w td{background:var(--green-soft)}
+.arrow{color:var(--sub);font-size:11px;display:inline-block;width:12px;transition:.15s}
+tr.open .arrow{transform:rotate(90deg)}
+.cohit{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--blue-soft);font-size:13.5px}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.bar{height:5px;border-radius:3px;background:var(--blue);opacity:.5;margin-top:4px}
+.bar.us{background:var(--us);opacity:.85}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+h4{margin:0 0 6px;font-size:13.5px}
+.hidden{display:none !important}
+.c-m{display:none}
+.zero{color:#c0c6d0}
+@media(max-width:760px){.kw,.cols2{grid-template-columns:1fr}}
+@media(max-width:700px){
+  body{font-size:15px}
+  .wrap{padding:14px 10px 40px}
+  h1{font-size:19px}
+  .lead{font-size:13px}
+  .card{padding:12px}
+  .mtabs{overflow-x:auto}
+  .mtab{padding:9px 12px;font-size:14px;white-space:nowrap}
+  input[type=search]{min-width:0;flex:1 1 100%}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat{min-width:0;padding:8px 10px}.stat .n{font-size:18px}
+  .tablebox{max-height:none;border:0}
+  .tablebox.wide{overflow-x:auto}
+  .tablebox.wide td,.tablebox.wide th{padding:6px 6px;font-size:13px}
+  .sub{min-width:0;width:100%}
+  table.rt thead{display:none}
+  table.rt tr.click{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  table.rt tr.click td{border:0;padding:0}
+  table.rt td.c-x{display:none}
+  table.rt td.c-nm{grid-column:1;font-size:15px;font-weight:500;line-height:1.45}
+  table.rt td.c-st{grid-column:2;grid-row:1}
+  table.rt td.c-m{display:block;grid-column:1 / span 2;font-size:12.5px;color:var(--sub)}
+  table.rt tr.det{display:block}
+  table.rt tr.det>td{display:block;padding:4px 0 14px;overflow-x:auto}
+  .sub .biz{display:none}
+}
+.back{font-size:13px;color:var(--blue);text-decoration:none}
+.corpsel{font-size:18px;font-weight:700;padding:6px 10px}
+.yr td,.yr th{padding:6px 10px}
+h3{font-size:15px;margin:0 0 10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.grid2>.card{min-width:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="result.html">← 경쟁사 수주 현황으로</a>
+  <div class="row" style="margin:10px 0 4px"><h1 style="margin:0">업체별 수주내역</h1><select id="g" class="corpsel"></select></div>
+  <p class="lead">선택한 업체의 전체 기간 계약(2020년~)과 2026년 개찰 참여 내역을 봅니다. 계약 기준은 경쟁사 수주 현황 페이지와 같아요.</p>
+  <div class="srcs" id="srcs">불러오는 중…</div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>연도별 수주</h3>
+      <div class="tablebox"><table class="yr"><thead><tr><th>연도</th><th class="num">건수</th><th class="num">계약금액</th><th class="num">건당 평균</th><th class="num">발주처 수</th><th class="num">경쟁사 중 순위</th></tr></thead><tbody id="yTb"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>클라이언트 (발주처) <span class="sm" id="clCnt"></span></h3>
+      <div class="tablebox" style="max-height:360px"><table class="rt"><thead><tr><th>발주처</th><th class="num">건수</th><th class="num">금액</th><th>수주 연도</th></tr></thead><tbody id="clTb"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>계약 내역 (전체 기간)</h3>
+    <div class="row" style="margin-bottom:10px">
+      <select id="cYear"></select>
+      <input type="search" id="cQ" placeholder="🔍 사업명 · 발주처">
+      <span class="sm" id="cSum"></span>
+    </div>
+    <div class="tablebox"><table class="rt"><thead><tr><th>계약일</th><th>사업명 · 발주처</th><th class="num">계약금액</th></tr></thead><tbody id="cTb"></tbody></table></div>
+    <div class="foot"><button class="primary" id="cXlsx">엑셀 다운로드 (계약 + 개찰)</button><button id="cMore" class="hidden">더 보기</button></div>
+  </div>
+
+  <div class="card">
+    <h3>2026년 개찰 참여 내역 <span class="sm" id="oSum"></span></h3>
+    <div class="row" style="margin-bottom:10px">
+      <select id="oRes"><option value="">결과 전체</option><option value="win">낙찰</option><option value="top">1순위 (낙찰 미확정)</option><option value="lose">탈락</option></select>
+      <input type="search" id="oQ" placeholder="🔍 사업명 · 발주처">
+    </div>
+    <div class="tablebox"><table class="rt"><thead><tr><th>개찰일시 (실제)</th><th>사업명 · 발주처</th><th class="num">순위</th><th class="num">투찰금액</th><th>결과</th><th>1순위 / 낙찰</th></tr></thead><tbody id="oTb"></tbody></table></div>
+    <p class="hint">참여·탈락은 참여업체 순위를 받은 건(조사·연구 사업과 경쟁사 1순위·낙찰 건) 기준이에요.</p>
+  </div>
+</div>
+<script>
+const US = '리서치랩';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const won = n => n == null || n === '' ? '' : Math.round(n).toLocaleString('ko-KR');
+const pct = n => n == null ? '' : (+n).toFixed(3).replace(/0+$/,'').replace(/\.$/,'') + '%';
+const eokT = n => !n ? '0' : n >= 1e8 ? (n/1e8).toFixed(1) + '억' : Math.round(n/1e4).toLocaleString('ko-KR') + '만';
+const nz = s => String(s ?? '').replace(/주식회사|유한회사|재단법인|사단법인|\(주\)|\(유\)|\(재\)|\(사\)|㈜/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+const card = (v, l, u) => `<div class="stat ${u ? 'us' : ''}"><div class="n">${v}</div><div class="l">${esc(l)}</div></div>`;
+const tagG = g => g ? `<span class="tag ${g === US ? 't-us' : 't-g'}">${esc(g)}</span>` : '';
+const today = () => new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+const fetchJ = async f => { const r = await fetch(`data/${f}?t=${Date.now()}`, {cache:'no-store'}); if (!r.ok) throw f; return r.json(); };
+let CO, CR = [], OI = [], G = '', cLimit = 300, qt;
+const debounce = f => () => { clearTimeout(qt); qt = setTimeout(f, 150); };
+
+function outcome(x, t){
+  if (x.win && x.win.g === t) return 'win';
+  if (!(x.g || []).includes(t)) return '';
+  if (!(x.win && x.win.nm) && x.top && x.top.g === t) return 'top';
+  return (x.win && x.win.nm) || (x.st || '').includes('개찰완료') ? 'lose' : '';
+}
+const OCL = {win: ['st-win','낙찰'], top: ['st-ok','1순위'], lose: ['st-fail','탈락']};
+
+function render(){
+  G = $('g').value;
+  history.replaceState(null, '', '?g=' + encodeURIComponent(G));
+  document.title = `${G} 수주내역`;
+  const mine = CR.filter(r => r.g === G);
+  const ys = [...new Set(CR.map(r => r.y))].filter(y => y >= '2020').sort();
+  const lastY = ys[ys.length - 1];
+  const sum = a => a.reduce((s,r) => s + r.amt, 0);
+  // 연도별 + 순위
+  const rankOf = y => { const t = {}; CR.forEach(r => { if (r.y === y) t[r.g] = (t[r.g] || 0) + r.amt; }); const o = Object.entries(t).sort((a,b) => b[1] - a[1]); const i = o.findIndex(e => e[0] === G); return i < 0 ? '-' : `${i+1}위 / ${o.length}`; };
+  const my = mine.filter(r => r.y === lastY);
+  const ois = OI.filter(x => (x.g || []).includes(G) || (x.win && x.win.g === G));
+  const oc = k => ois.filter(x => outcome(x, G) === k).length;
+  $('stats').innerHTML = card(mine.length.toLocaleString() + '건', '전체 기간 계약', G === US) + card(eokT(sum(mine)), '전체 기간 계약금액', G === US) +
+    card(`${my.length}건 · ${eokT(sum(my))}`, `${lastY}년 계약`, G === US) + card(rankOf(lastY), `${lastY}년 경쟁사 중 순위`, G === US) +
+    card(`${ois.length} · ${oc('win')} · ${oc('lose')}`, '2026 개찰 참여 · 낙찰 · 탈락', G === US);
+  $('yTb').innerHTML = ys.slice().reverse().map(y => { const a = mine.filter(r => r.y === y); const s = sum(a);
+    return `<tr><td>${y}</td><td class="num">${a.length || '<span class="zero">-</span>'}</td><td class="num"><b>${s ? won(s) : '<span class="zero">-</span>'}</b></td><td class="num">${a.length ? eokT(s / a.length) : ''}</td><td class="num">${new Set(a.map(r => r.clk)).size || ''}</td><td class="num sm">${a.length ? rankOf(y) : ''}</td></tr>`; }).join('') +
+    `<tr class="tot"><td>합계</td><td class="num">${mine.length}</td><td class="num">${won(sum(mine))}</td><td class="num">${mine.length ? eokT(sum(mine) / mine.length) : ''}</td><td class="num">${new Set(mine.map(r => r.clk)).size}</td><td></td></tr>`;
+  // 클라이언트
+  const M = {}; mine.forEach(r => { const c = M[r.clk] = M[r.clk] || {nm: r.cl, k: r.clk, cnt: 0, amt: 0, ys: new Set()}; c.cnt++; c.amt += r.amt; c.ys.add(r.y.slice(2)); });
+  const cl = Object.values(M).sort((a,b) => b.amt - a.amt);
+  $('clCnt').textContent = `${cl.length}곳 · 누르면 아래 계약 내역이 그 발주처로 걸러져요`;
+  $('clTb').innerHTML = cl.map(c => `<tr class="click" data-cl="${esc(c.nm)}"><td class="c-nm">${esc(c.nm)}</td><td class="num c-x">${c.cnt}</td><td class="num c-st">${eokT(c.amt)}</td><td class="sm c-x">${[...c.ys].sort().join(', ')}</td><td class="c-m">${c.cnt}건 · ${[...c.ys].sort().join(', ')}</td></tr>`).join('') || '<tr><td colspan="4" class="sm">계약 기록이 없어요.</td></tr>';
+  // 계약 내역
+  const yo = [...new Set(mine.map(r => r.y))].sort().reverse();
+  const v = $('cYear').value; $('cYear').innerHTML = [['', '연도 전체'], ...yo.map(y => [y, y + '년'])].map(([a,b]) => `<option value="${a}">${b}</option>`).join(''); if (yo.includes(v)) $('cYear').value = v;
+  cRender(); oRender();
+}
+function cList(){ const y = $('cYear').value, q = nz($('cQ').value.trim()); return CR.filter(r => r.g === G && (!y || r.y === y) && (!q || nz(r.nm).includes(q) || r.clk.includes(q))); }
+function cRender(){
+  const l = cList(), show = l.slice(0, cLimit);
+  $('cSum').textContent = `${l.length.toLocaleString()}건 · ${won(l.reduce((s,r) => s + r.amt, 0))}원`;
+  $('cTb').innerHTML = show.map(r => `<tr><td class="nw sm c-x">${esc(r.d.replace(/-00$/,''))}</td><td class="c-nm">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.nm)}</a>` : esc(r.nm)}<div class="sm">${esc(r.cl)}</div></td><td class="num c-st">${won(r.amt)}</td><td class="c-m">${esc(r.d.replace(/-00$/,''))} · ${won(r.amt)}원</td></tr>`).join('') || '<tr><td colspan="3" class="sm" style="text-align:center;padding:20px">조건에 맞는 계약이 없어요.</td></tr>';
+  $('cMore').classList.toggle('hidden', l.length <= cLimit); $('cMore').textContent = `더 보기 (${l.length - show.length}건 더)`;
+}
+function oList(){ const f = $('oRes').value, q = nz($('oQ').value.trim());
+  return OI.filter(x => { const o = outcome(x, G); return o && (!f || o === f) && (!q || nz(x.nm).includes(q) || nz(x.dmin || x.inst).includes(q)); }); }
+function oRender(){
+  const l = oList();
+  $('oSum').textContent = `${l.length}건`;
+  $('oTb').innerHTML = l.map(x => { const o = outcome(x, G), r = (x.ranks || []).find(r => r[9] === G) || (x.top && x.top.g === G ? ['1', '', '', x.top.amt, x.top.rate] : null);
+    const lead = x.win && x.win.nm ? `<span class="st st-win">낙찰</span> ${esc(x.win.nm)}` : x.top ? `1순위 ${esc(x.top.nm)}` : '';
+    return `<tr class="${o === 'win' ? 'uswin' : ''}"><td class="nw sm c-x">${esc(x.dt.slice(2))}</td><td class="c-nm">${esc(x.nm)}<div class="sm">${esc(x.dmin || x.inst)} · 참가 ${x.cnt || '-'}곳</div></td>
+      <td class="num c-x">${r ? esc(r[0] || '-') : '-'}</td><td class="num c-x">${r && r[3] ? won(r[3]) : ''}${r && r[8] != null ? `<div class="sm">종합 ${(+r[8]).toFixed(2)}</div>` : ''}</td>
+      <td class="c-st"><span class="st ${OCL[o][0]}">${OCL[o][1]}</span></td><td class="sm c-x">${lead}</td><td class="c-m">${esc(x.dt.slice(5))} · ${r ? (r[0] || '-') + '위 · ' : ''}${lead}</td></tr>`; }).join('') || '<tr><td colspan="6" class="sm" style="text-align:center;padding:20px">개찰 참여 기록이 없어요.</td></tr>';
+}
+$('g').onchange = () => { cLimit = 300; $('cYear').value = ''; $('cQ').value = ''; render(); };
+$('cYear').onchange = () => { cLimit = 300; cRender(); };
+$('cQ').oninput = debounce(() => { cLimit = 300; cRender(); });
+$('cMore').onclick = () => { cLimit += 500; cRender(); };
+$('clTb').onclick = e => { const tr = e.target.closest('tr[data-cl]'); if (!tr) return; $('cQ').value = tr.dataset.cl; $('cYear').value = ''; cLimit = 300; cRender(); $('cTb').closest('.card').scrollIntoView({behavior: 'smooth'}); };
+$('oRes').onchange = oRender; $('oQ').oninput = debounce(oRender);
+$('cXlsx').onclick = () => {
+  const wb = XLSX.utils.book_new();
+  const c = cList(), s1 = XLSX.utils.aoa_to_sheet([['계약일','연도','공고명','발주처','계약금액'], ...c.map(r => [r.d, +r.y, r.nm, r.cl, r.amt])]); s1['!cols'] = [11,6,60,30,14].map(w => ({wch:w}));
+  const o = oList(), s2 = XLSX.utils.aoa_to_sheet([['개찰일시(실제)','사업명','발주처','참가업체수','순위','투찰금액','결과','1순위','최종낙찰자'], ...o.map(x => { const r = (x.ranks || []).find(r => r[9] === G); return [x.dt, x.nm, x.dmin || x.inst, x.cnt, r ? r[0] : '', r ? r[3] : '', OCL[outcome(x, G)][1], x.top ? x.top.nm : '', x.win ? x.win.nm : '']; })]); s2['!cols'] = [16,55,28,8,6,14,8,24,24].map(w => ({wch:w}));
+  XLSX.utils.book_append_sheet(wb, s1, '계약내역'); XLSX.utils.book_append_sheet(wb, s2, '2026 개찰참여');
+  XLSX.writeFile(wb, `${G}_수주내역_${today()}.xlsx`);
+};
+(async () => {
+  const [co, cnt, res] = await Promise.all([fetchJ('companies.json'), fetchJ('contracts.json'), fetchJ('result.json').catch(() => null)]);
+  CO = co;
+  CR = cnt.rows.map(r => ({d: r[0], y: r[0].slice(0,4), nm: r[1], cl: r[2], clk: nz(r[2]), g: r[3], amt: r[4] || 0, url: r[10] || ''}));
+  OI = res ? res.items : [];
+  $('srcs').innerHTML = `<span>📄 계약정보 <b>${esc(cnt.generatedAt)}</b> 기준</span>` + (res ? `<span>⚡ 개찰결과 <b>${esc(res.generatedAt)}</b> 기준</span>` : '');
+  const gs = CO.groups.slice().sort((a,b) => a === US ? -1 : b === US ? 1 : a.localeCompare(b, 'ko'));
+  $('g').innerHTML = gs.map(g => `<option>${esc(g)}</option>`).join('');
+  const want = new URLSearchParams(location.search).get('g');
+  $('g').value = gs.includes(want) ? want : US;
+  render();
+})();
+</script>
+</body>
+</html>
