@@ -141,8 +141,8 @@ for x in sorted(rows, key=real, reverse=True):
     old = prev.get(k)
     if old and old.get('ranks') is not None and old.get('st') == status:
         it['ranks'] = old['ranks']
-    if it['ranks'] is None and k in nocomp:
-        it['ranks'] = []          # 이미 확인한 건 → 다시 받지 않음
+    if it['ranks'] is None and k in nocomp and not ((it['top'] or {}).get('g') or (it['win'] or {}).get('g')):
+        it['ranks'] = []          # 이미 확인했고 경쟁사도 없던 건 → 다시 받지 않음 (경쟁사 목록에 새 업체가 들어와 1순위·낙찰이 경쟁사가 되면 다시 받음)
     if it['ranks'] is None and cnt == 1 and it['top']:   # 단독 참가는 1순위가 곧 참여업체
         t = it['top']
         it['ranks'] = [['1', t['nm'], t['biz'], t['amt'], t['rate'], '', None, None, None]]
