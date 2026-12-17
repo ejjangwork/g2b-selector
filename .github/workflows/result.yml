@@ -69,11 +69,19 @@ jobs:
         env:
           NARA_API_KEY: ${{ secrets.NARA_API_KEY }}
           CONTRACT_FROM: ${{ github.event.inputs.contract_from }}
+          CONTRACT_DAYS: '3'      # 최근 3일 등록분 (매시간 돌기 때문에 충분), 남는 API 한도는 아래 과거분 채우기에 씀
         run: python3 scripts/update_contracts.py data/contracts.json
+      - name: 계약정보 과거분 채우기 (새로 묶은 법인)
+        if: steps.gate.outputs.skip != 'true' && steps.gate.outputs.skipc != 'true'
+        continue-on-error: true
+        env:
+          NARA_API_KEY: ${{ secrets.NARA_API_KEY }}
+          BACKFILL_CALLS: '60'    # 한 번에 60번 × 하루 약 13번 ≈ 780 + 평소 수집 ≈ 200 → 하루 한도 1,000 안쪽
+        run: python3 scripts/backfill_contracts.py data/contracts.json data/contract_backfill.json
       - name: 결과 저장
         if: steps.gate.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/result.json data/contracts.json
+          git add data/result.json data/contracts.json data/contract_backfill.json
           git diff --cached --quiet && echo "변경 없음" || (git commit -m "경쟁사 수집 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" && git pull --rebase -q ${{ github.event_name == 'workflow_dispatch' && '-X theirs' || '' }} && git push)
