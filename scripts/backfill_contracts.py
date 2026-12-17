@@ -1,7 +1,7 @@
 """나중에 경쟁사 묶음에 추가한 법인의 과거 계약을 계약정보 API로 조금씩 채움 → data/contracts.json
 사용법: python3 scripts/backfill_contracts.py data/contracts.json data/contract_backfill.json
 
-- data/contract_backfill.json 의 jobs 마다 next(날짜)부터 하루씩 등록일시 기준으로 전체 용역 계약을 훑어,
+- data/contract_backfill.json 의 jobs 마다 next(날짜)부터 하루씩(dir이 back이면 최신 날짜부터 거꾸로) 등록일시 기준으로 전체 용역 계약을 훑어,
   업체목록에 그 job의 사업자번호가 있는 계약만 넣음
 - API 하루 한도(약 1,000건) 때문에 한 번 실행에 BACKFILL_CALLS 번까지만 부르고, 다음 실행에서 이어감
 - 하루치를 끝까지 받은 날만 next를 넘김 (중간에 실패하면 그날을 다음에 다시)
@@ -65,10 +65,11 @@ added = 0
 
 for job in state['jobs']:
     bizs = {b.replace('-', '') for b in job['biz']}
-    end = date.fromisoformat(job['to'])
+    lo, hi = date.fromisoformat(job['from']), date.fromisoformat(job['to'])
+    back = job.get('dir') == 'back'      # back: 최신 날짜부터 거꾸로
     while not job.get('done') and calls < BUDGET:
         d = date.fromisoformat(job['next'])
-        if d > end:
+        if d > hi or d < lo:
             job['done'] = True
             break
         try:
@@ -102,7 +103,7 @@ for job in state['jobs']:
                 idx[k] = len(rows)
                 rows.append(r)
                 added += 1
-        job['next'] = (d + timedelta(days=1)).isoformat()
+        job['next'] = (d + timedelta(days=-1 if back else 1)).isoformat()
 
 rows.sort(key=lambda r: r[0], reverse=True)
 json.dump(data, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
